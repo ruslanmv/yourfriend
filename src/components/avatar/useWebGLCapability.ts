@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
-export function useWebGLCapability() {
+export function useWebGLCapability(enabled = true) {
   const [capable, setCapable] = useState(false);
   useEffect(() => {
+    if (!enabled) { setCapable(false); return; }
     if (navigator.userAgent.includes('jsdom')) return;
     try {
       const canvas = document.createElement('canvas');
@@ -14,6 +15,6 @@ export function useWebGLCapability() {
     } catch {
       setCapable(false);
     }
-  }, []);
+  }, [enabled]);
   return capable;
 }

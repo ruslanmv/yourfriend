@@ -5,71 +5,74 @@ import { AvatarPoster } from './AvatarPoster';
 import { posterTransformStyle } from './posterAlignment';
 import { useAvatarVisibility } from './useAvatarVisibility';
 import { useLiveAvatarEligibility } from './useLiveAvatarEligibility';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 const LazyAvatarCanvas = lazy(() => import('./AvatarCanvas'));
+const MOBILE_QUERY = '(max-width: 1024px), (pointer: coarse)';
 
+function usePreferLoop() {
+  const [prefer, setPrefer] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(MOBILE_QUERY);
+    const sync = () => setPrefer(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  return prefer;
+}
 
 export function HeroAvatar({ theme }: { theme: Theme }) {
   const [requested, setRequested] = useState(false);
   const [liveReady, setLiveReady] = useState(false);
+  const [liveFailed, setLiveFailed] = useState(false);
+  const [loopReady, setLoopReady] = useState(false);
+  const [loopFailed, setLoopFailed] = useState(false);
   const { ref, visible } = useAvatarVisibility<HTMLDivElement>();
-  const eligible = useLiveAvatarEligibility(visible);
+  const preferLoop = usePreferLoop();
+  const reducedMotion = useReducedMotion();
+  const dataSaver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  const allowMotion = !reducedMotion && !dataSaver;
+  const allowLive = allowMotion && !liveFailed && (!preferLoop || loopFailed);
+  const eligible = useLiveAvatarEligibility(visible, allowLive);
   const liveActive = visible && eligible;
-  const mountedAtRef = useRef(Date.now());
-  const readyTimerRef = useRef<number | null>(null);
   const canGoLiveRef = useRef(liveActive);
   canGoLiveRef.current = liveActive;
 
-  const clearReadyTimer = useCallback(() => {
-    if (readyTimerRef.current === null) return;
-    window.clearTimeout(readyTimerRef.current);
-    readyTimerRef.current = null;
+  const handleReady = useCallback(() => {
+    if (canGoLiveRef.current) setLiveReady(true);
+  }, []);
+  const handleError = useCallback(() => {
+    setLiveReady(false);
+    setLiveFailed(true);
   }, []);
 
-  const handleReady = useCallback(() => {
-    if (!canGoLiveRef.current) return;
-    clearReadyTimer();
-    const elapsed = Date.now() - mountedAtRef.current;
-    const remaining = Math.max(0, avatarConfig.transition.minimumPosterMs - elapsed);
-    if (remaining === 0) {
-      setLiveReady(true);
-      return;
-    }
-    readyTimerRef.current = window.setTimeout(() => {
-      readyTimerRef.current = null;
-      if (canGoLiveRef.current) setLiveReady(true);
-    }, remaining);
-  }, [clearReadyTimer]);
-
-  const handleError = useCallback(() => {
-    clearReadyTimer();
-    setLiveReady(false);
-  }, [clearReadyTimer]);
-
   useEffect(() => {
-    if (!eligible || requested) return;
-    // Loading the primary hero should not wait for browser idle time. In
-    // particular, do not detach window.requestIdleCallback from its receiver.
-    setRequested(true);
+    if (eligible && !requested) setRequested(true);
   }, [eligible, requested]);
-
   useEffect(() => {
-    if (liveActive) return;
-    clearReadyTimer();
-    setLiveReady(false);
-  }, [clearReadyTimer, liveActive]);
+    if (!liveActive) setLiveReady(false);
+  }, [liveActive]);
 
-  useEffect(() => () => clearReadyTimer(), [clearReadyTimer]);
-
-  // The poster is scaled and nudged to land exactly where the live camera will put her, so the
-  // crossfade is a change of medium rather than a jump in size and position. See posterAlignment.ts.
+  // On phones, do not download Three.js or a 15 MB model unless the loop
+  // actually fails. On desktops, keep the lightweight loop while WebGL loads.
+  // Removing the image offscreen stops image animation and saves decode work.
+  const showLive = liveReady && liveActive;
+  const loadLoop = allowMotion && visible && !loopFailed && !showLive;
+  const showLoop = loadLoop && loopReady;
+  const mode = showLive ? 'live' : showLoop ? 'loop' : 'poster';
   const style = {
     '--avatar-transition-ms': `${avatarConfig.transition.posterToLive}ms`,
     ...posterTransformStyle(),
   } as CSSProperties;
 
-  return <div ref={ref} className={`hero-avatar${liveReady ? ' is-live' : ''}`} data-live-state={liveReady ? 'live' : 'poster'} style={style}>
-    <AvatarPoster theme={theme} hidden={liveReady}/>
-    {requested && <Suspense fallback={null}><LazyAvatarCanvas active={liveActive} onReady={handleReady} onError={handleError}/></Suspense>}
+  return <div ref={ref} className={`hero-avatar${showLive ? ' is-live' : ''}`} data-live-state={mode} style={style}>
+    <AvatarPoster theme={theme} hidden={showLive || showLoop}/>
+    {loadLoop && <img className="avatar-loop" src={avatarConfig.idleLoop} alt="" aria-hidden="true"
+      width={420} height={700} decoding="async" fetchPriority="high"
+      data-ready={showLoop ? 'true' : 'false'}
+      onLoad={() => setLoopReady(true)} onError={() => { setLoopReady(false); setLoopFailed(true); }}/>}
+    {requested && allowLive && <Suspense fallback={null}><LazyAvatarCanvas active={liveActive} onReady={handleReady} onError={handleError}/></Suspense>}
   </div>;
 }

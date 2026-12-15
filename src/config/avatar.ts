@@ -17,6 +17,8 @@ export const avatarConfig = {
   enableLiveVRM: import.meta.env.VITE_ENABLE_LIVE_VRM === 'true',
   // Vendored locally so redesign work can still use the same CC0 VRM model.
   model: asset('avatar/models/cc0/AvatarSample_A.vrm'),
+  // Rendered from the same model and local VRMA by CI, with real alpha.
+  idleLoop: asset('avatar/animations/companion-idle.webp?v=1'),
   // One canonical marketing render generated from the real application after
   // applying vendor/animations/vrma/waiting-standard.vrma. Using the same asset
   // in both themes avoids the previous screenshot -> T-pose visual jump.

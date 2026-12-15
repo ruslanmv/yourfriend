@@ -165,3 +165,20 @@
   /* The shadow does not move, so it stays; only its crossfade is dropped. */
   .hero__contact-shadow { transition: none; }
 }
+
+/* The rendered idle is already camera-framed; do not apply the static poster's
+   transform or animate the entire image. The ocean remains a separate layer. */
+.avatar-loop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+  opacity: 0;
+}
+.avatar-loop[data-ready='true'] { opacity: 1; }
+.hero-avatar[data-live-state='loop'] .avatar-poster { opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { .avatar-loop { display: none; } }
