@@ -8,7 +8,6 @@ import { useLiveAvatarEligibility } from './useLiveAvatarEligibility';
 
 const LazyAvatarCanvas = lazy(() => import('./AvatarCanvas'));
 
-type IdleWindow = Window & typeof globalThis & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
 
 export function HeroAvatar({ theme }: { theme: Theme }) {
   const [requested, setRequested] = useState(false);
@@ -49,14 +48,9 @@ export function HeroAvatar({ theme }: { theme: Theme }) {
 
   useEffect(() => {
     if (!eligible || requested) return;
-    const idleWindow = window as IdleWindow;
-    const request = idleWindow.requestIdleCallback;
-    if (request) {
-      const id = request(() => setRequested(true), { timeout: 1800 });
-      return () => idleWindow.cancelIdleCallback?.(id);
-    }
-    const id = window.setTimeout(() => setRequested(true), avatarConfig.idleDelay);
-    return () => window.clearTimeout(id);
+    // Loading the primary hero should not wait for browser idle time. In
+    // particular, do not detach window.requestIdleCallback from its receiver.
+    setRequested(true);
   }, [eligible, requested]);
 
   useEffect(() => {
