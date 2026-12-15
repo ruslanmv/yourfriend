@@ -28,8 +28,8 @@ export function ContactShadow({
 }) {
   const scene = ambientScenes[sceneIndex] ?? ambientScenes[0];
   const profile = profileForHeroWidth(heroBox.width);
-  const feet = feetYAt(profile, heroBox.width);
-  const centerX = sampleCurve(profile.centerXCurve, heroBox.width);
+  const feet = heroBox.avatar?.feetY ?? feetYAt(profile, heroBox.width);
+  const centerX = heroBox.avatar?.centerX ?? sampleCurve(profile.centerXCurve, heroBox.width);
 
   return (
     <div

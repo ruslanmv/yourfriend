@@ -4,6 +4,7 @@ import { heroProfiles } from '../src/config/heroCalibration';
 import { composeScene, plateStyle, resolveScenePlate } from '../src/components/ambient/sceneComposition';
 import { coverFit, renderedRow } from '../src/components/ambient/plateFit';
 import type { Theme } from '../src/types';
+import { measureAvatarRows } from '../src/hooks/useHeroBox';
 
 const THEMES: Theme[] = ['light', 'dark'];
 const DESKTOP = { width: 1920, height: 1007 };
@@ -119,6 +120,20 @@ describe('the scene library', () => {
         expect(anchored).toBeLessThan(0.66);
       }
     }
+  });
+
+  it('uses the live stage position to fit the horizon after a layout change', () => {
+    const avatar = measureAvatarRows(
+      { top: 0, left: 0, width: 1600, height: 1000 },
+      { top: 100, left: 800, width: 600, height: 700 },
+    )!;
+    expect(avatar.centerX).toBeCloseTo(0.6875);
+    expect(avatar.eyeLevelY).toBeCloseTo(0.45);
+    expect(avatar.feetY).toBeCloseTo(0.765);
+    expect(measureAvatarRows({ top: 0, left: 0, width: 0, height: 0 }, { top: 0, left: 0, width: 0, height: 0 })).toBeUndefined();
+    const scene = ambientScenes[0];
+    const composed = composeScene({ scene, theme: 'dark', heroWidth: 1600, heroHeight: 1000, avatar });
+    expect(renderedRow(composed.fit, scene.plates.dark.anchor!.plateY) - composed.fit.errorY).toBeCloseTo(avatar.eyeLevelY, 5);
   });
 
   it('leaves the pure-sky scene on the centred crop, because it has no horizon to anchor', () => {

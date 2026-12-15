@@ -56,6 +56,6 @@ export function Hero({ theme }: { theme: Theme }) {
       </div>
     </div>
     <ContactShadow heroBox={box} sceneIndex={rotation.index} visible={true}/>
-    <HeroCalibrationOverlay/>
+    <HeroCalibrationOverlay theme={theme} box={box} sceneIndex={rotation.index}/>
   </section>;
 }
