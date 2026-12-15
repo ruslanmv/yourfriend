@@ -144,7 +144,8 @@ export async function createWaitingAnimationClip(gltf: GLTF, vrm: VRM): Promise<
 
     if (parsed.propertyName === 'quaternion') {
       const track = sourceTrack.clone();
-      track.name = `${targetBone.name}.quaternion`;
+      // UUID binding avoids name collisions/sanitization on normalized nodes.
+      track.name = `${targetBone.uuid}.quaternion`;
       track.values = transformedQuaternionValues(sourceTrack.values, sourceBone, flipHandedness);
       retargetedTracks.push(track);
       continue;
@@ -152,12 +153,40 @@ export async function createWaitingAnimationClip(gltf: GLTF, vrm: VRM): Promise<
 
     if (sourceBone.name === 'hips' && parsed.propertyName === 'position') {
       const track = sourceTrack.clone();
-      track.name = `${targetBone.name}.position`;
+      track.name = `${targetBone.uuid}.position`;
       track.values = transformedHipsValues(sourceTrack.values, sourceBone, hipsScale, flipHandedness);
+      // Match VRMAAnimationLoader's in-place hips behavior: horizontal
+      // translations belong to the stage, not a standing idle clip.
+      const rest = vrm.humanoid.normalizedRestPose.hips?.position;
+      for (let i = 0; i + 2 < track.values.length; i += 3) {
+        track.values[i] = rest?.[0] ?? 0;
+        track.values[i + 2] = rest?.[2] ?? 0;
+      }
       retargetedTracks.push(track);
     }
   }
 
   if (retargetedTracks.length === 0) return null;
-  return new THREE.AnimationClip('waiting-standard', sourceClip.duration, retargetedTracks);
+  return new THREE.AnimationClip('standing-idle', sourceClip.duration, retargetedTracks);
+}
+
+/** Reject static clips and incomplete arm tracks instead of displaying a frozen model. */
+export function isMovingIdleClip(clip: THREE.AnimationClip, humanoid: VRM['humanoid']) {
+  if (!Number.isFinite(clip.duration) || clip.duration < 1) return false;
+  const required = ['leftUpperArm', 'rightUpperArm'] as const;
+  if (!required.every(name => {
+    const bone = humanoid.getNormalizedBoneNode(name);
+    return bone && clip.tracks.some(track => track.name === `${bone.uuid}.quaternion`);
+  })) return false;
+  const first = new THREE.Quaternion();
+  const next = new THREE.Quaternion();
+  return clip.tracks.some(track => {
+    if (!track.name.endsWith('.quaternion') || track.getValueSize() !== 4 || track.values.length < 8) return false;
+    first.fromArray(track.values, 0).normalize();
+    for (let i = 4; i + 3 < track.values.length; i += 4) {
+      next.fromArray(track.values, i).normalize();
+      if (first.angleTo(next) > 0.025) return true;
+    }
+    return false;
+  });
 }

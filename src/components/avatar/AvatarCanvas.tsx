@@ -5,7 +5,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { avatarConfig } from '../../config/avatar';
 import { avatarQuality } from './AvatarQuality';
 import { fitCameraToObject, isObjectMeaningfullyFramed } from './avatarFraming';
-import { createWaitingAnimationClip } from './vrmaWaitingAnimation';
+import { createWaitingAnimationClip, isMovingIdleClip } from './vrmaWaitingAnimation';
 import { applyRelaxedPose, createIdleMotion, hasRelaxedArms, idleBlink } from './relaxedIdle';
 
 type WaitingMotionState = 'loading' | 'ready' | 'fallback';
@@ -28,7 +28,7 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
     let contextLost = false;
     let renderErrorReported = false;
     let idleMotion: ((elapsed: number) => void) | null = null;
-    let animationTimeout: number | undefined;
+    let clipGeneration = 0;
     let elapsed = 0;
     const quality = avatarQuality();
     const scene = new THREE.Scene();
@@ -50,7 +50,7 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
     };
 
     const activateFallbackMotion = () => {
-      if (animationTimeout !== undefined) window.clearTimeout(animationTimeout);
+      clipGeneration += 1;
       mixer?.stopAllAction();
       if (mixer && vrm) mixer.uncacheRoot(vrm.scene);
       mixer = null;
@@ -66,6 +66,7 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
       vrm.scene.visible = true;
       if (!fitAvatar()) { waitingMotionState = 'loading'; onError(); return; }
       waitingMotionState = 'fallback';
+      mount.dataset.motion = 'procedural';
     };
 
     try {
@@ -132,46 +133,58 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
         onError();
         return;
       }
-      resetReadiness();
-
+      // Start genuine skeletal motion immediately. Never hold the static
+      // poster while an optional animation asset loads.
+      activateFallbackMotion();
+      if (!vrm.scene.visible) return;
+      const generation = clipGeneration;
       const animationLoader = new GLTFLoader();
-      animationTimeout = window.setTimeout(activateFallbackMotion, 4000);
-      animationLoader.load(
-        avatarConfig.animations.waiting,
-        async (animationGltf) => {
-          if (disposed || !vrm || waitingMotionState !== 'loading') return;
-          try {
-            const clip = await createWaitingAnimationClip(animationGltf, vrm);
-            if (disposed || !vrm || waitingMotionState !== 'loading') return;
-            if (!clip || !(['leftUpperArm', 'rightUpperArm'] as const).every((name) => {
-              const bone = vrm?.humanoid.getNormalizedBoneNode(name);
-              return bone && clip.tracks.some((track) => track.name === `${bone.name}.quaternion`);
-            })) {
-              activateFallbackMotion();
-              return;
-            }
-
-            vrm.humanoid.resetNormalizedPose();
-            mixer?.stopAllAction();
-            mixer = new THREE.AnimationMixer(vrm.scene);
-            const action = mixer.clipAction(clip);
-            action.setLoop(THREE.LoopRepeat, Infinity);
-            action.play();
-            mixer.update(0);
-            vrm.update(0);
-            if (!hasRelaxedArms(vrm.humanoid) || !fitAvatar()) { activateFallbackMotion(); return; }
-            if (animationTimeout !== undefined) window.clearTimeout(animationTimeout);
-            waitingMotionState = 'ready';
-            resetReadiness();
-          } catch {
-            if (!disposed && waitingMotionState === 'loading') activateFallbackMotion();
+      const loadClip = async (index: number): Promise<void> => {
+        if (disposed || generation !== clipGeneration || !vrm || index >= avatarConfig.animations.idle.length) return;
+        try {
+          const loaded = await animationLoader.loadAsync(avatarConfig.animations.idle[index]);
+          if (disposed || generation !== clipGeneration || !vrm) return;
+          const clip = await createWaitingAnimationClip(loaded, vrm);
+          if (disposed || generation !== clipGeneration || !vrm) return;
+          if (!clip || !isMovingIdleClip(clip, vrm.humanoid)) {
+            await loadClip(index + 1);
+            return;
           }
-        },
-        undefined,
-        () => {
-          if (!disposed && waitingMotionState === 'loading') activateFallbackMotion();
-        },
-      );
+          // Validate off the render path. AnimationMixer writes normalized
+          // joints first; vrm.update() copies them to the render skeleton.
+          const savedPose = vrm.humanoid.getNormalizedPose();
+          const candidate = new THREE.AnimationMixer(vrm.scene);
+          const action = candidate.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity);
+          let accepted = false;
+          try {
+            vrm.humanoid.resetNormalizedPose();
+            action.play();
+            accepted = [0, .2, .4, .6, .8].every(fraction => {
+              candidate.setTime(clip.duration * fraction);
+              return hasRelaxedArms(vrm!.humanoid);
+            });
+            if (accepted) {
+              candidate.setTime(0);
+              // Keep the stage framing stable across the change of idle.
+              vrm.update(0);
+              mixer = candidate;
+              waitingMotionState = 'ready';
+              mount.dataset.motion = index === 0 ? 'maya' : 'harper';
+            }
+          } finally {
+            if (!accepted) {
+              candidate.stopAllAction();
+              candidate.uncacheRoot(vrm.scene);
+              vrm.humanoid.setNormalizedPose(savedPose);
+              vrm.update(0);
+            }
+          }
+          if (!accepted) await loadClip(index + 1);
+        } catch {
+          await loadClip(index + 1);
+        }
+      };
+      void loadClip(0);
     }, undefined, () => {
       if (!disposed) {
         resetReadiness();
@@ -224,7 +237,7 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
       if (!vrm || readySent) return;
       const rect = mount.getBoundingClientRect();
       const canvasReady = rect.width >= 32 && rect.height >= 32 && renderer.domElement.width > 0 && renderer.domElement.height > 0 && vrm.scene.visible;
-      const motionReady = waitingMotionState !== 'loading';
+      const motionReady = waitingMotionState !== 'loading' && hasRelaxedArms(vrm.humanoid);
       const visibleFrame = motionReady && canvasReady && isObjectMeaningfullyFramed(camera, vrm.scene, 0.55);
       stableFrames = visibleFrame ? stableFrames + 1 : 0;
       if (stableFrames >= avatarConfig.transition.stableFrames) {
@@ -237,7 +250,7 @@ export default function AvatarCanvas({ active, onReady, onError }: { active: boo
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
-      if (animationTimeout !== undefined) window.clearTimeout(animationTimeout);
+      clipGeneration += 1;
       observer.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);

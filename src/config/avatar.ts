@@ -26,6 +26,8 @@ export const avatarConfig = {
   },
   animations: {
     waiting: waitingStandardAnimation,
+    // CC0 standing loops verified on AvatarSample_A by the source project.
+    idle: [asset('avatar/animations/idle_standing_maya.vrma'), asset('avatar/animations/idle_standing_harper.vrma')],
   },
   // Reuse the same authored pose in the animation/behavior section so the site
   // presents one coherent companion rather than unrelated avatar screenshots.
@@ -51,9 +53,9 @@ export const avatarConfig = {
     mobileDPR: 1.25,
   },
   transition: {
-    minimumPosterMs: 1800,
+    minimumPosterMs: 0,
     posterToLive: 900,
     stableFrames: 8,
   },
-  idleDelay: 1000,
+  idleDelay: 0,
 } as const;
