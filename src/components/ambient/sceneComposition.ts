@@ -5,6 +5,7 @@ import {
 } from '../../config/heroCalibration';
 import type { AmbientScene, ScenePlate, Theme } from '../../types';
 import { coverFit, fitPlate, type PlateFit } from './plateFit';
+import type { AvatarRows } from '../../hooks/useHeroBox';
 
 export interface ComposedScene {
   /** The plate actually shown. */
@@ -49,11 +50,13 @@ export function composeScene({
   theme,
   heroWidth,
   heroHeight,
+  avatar,
 }: {
   scene: AmbientScene;
   theme: Theme;
   heroWidth: number;
   heroHeight: number;
+  avatar?: AvatarRows;
 }): ComposedScene {
   const profile = profileForHeroWidth(heroWidth);
   const { plate, fellBackToLandscape } = resolveScenePlate(scene, theme, profile.id === 'portrait');
@@ -68,7 +71,9 @@ export function composeScene({
         heroAspect,
         plateAspect: plate.aspect,
         plateY: anchor.plateY,
-        targetY: resolveHeroRow(anchor.heroY, profile, heroWidth),
+        targetY: avatar && anchor.heroY === 'feet' ? avatar.feetY
+          : avatar && anchor.heroY === 'eyeline' ? avatar.eyeLevelY
+          : resolveHeroRow(anchor.heroY, profile, heroWidth),
       })
     : coverFit(heroAspect, plate.aspect);
 

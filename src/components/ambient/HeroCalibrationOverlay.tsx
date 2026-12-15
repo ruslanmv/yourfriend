@@ -12,6 +12,7 @@ import {
 import type { Theme } from '../../types';
 import { composeScene } from './sceneComposition';
 import { renderedRow } from './plateFit';
+import type { HeroBox } from '../../hooks/useHeroBox';
 
 /**
  * The instrument the calibration was derived with, and the one that proves it is still true.
@@ -31,46 +32,37 @@ import { renderedRow } from './plateFit';
  *   - where the active scene's plate anchor *actually* lands, and by how much it missed;
  *   - the control exclusion zones.
  */
-export function HeroCalibrationOverlay({ theme = 'light' }: { theme?: Theme }) {
+export function HeroCalibrationOverlay({ theme = 'light', box, sceneIndex = 0 }: { theme?: Theme; box: HeroBox; sceneIndex?: number }) {
   const [enabled, setEnabled] = useState(false);
-  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const on = new URLSearchParams(window.location.search).get('heroCalibration') === '1';
     setEnabled(on);
-    if (!on) return;
 
-    const hero = document.querySelector('.hero');
-    if (!hero) return;
-    const read = () => {
-      const rect = hero.getBoundingClientRect();
-      setBox({ width: Math.round(rect.width), height: Math.round(rect.height) });
-    };
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(hero);
-    return () => observer.disconnect();
   }, []);
 
-  if (!enabled || !box) return null;
+  if (!enabled) return null;
 
   const profile = profileForHeroWidth(box.width);
-  const feet = feetYAt(profile, box.width);
-  const head = headYAt(profile, box.width);
-  const eye = eyeLevelYAt(profile, box.width);
-  const centerX = sampleCurve(profile.centerXCurve, box.width);
+  const feet = box.avatar?.feetY ?? feetYAt(profile, box.width);
+  const head = box.avatar?.headY ?? headYAt(profile, box.width);
+  const eye = box.avatar?.eyeLevelY ?? eyeLevelYAt(profile, box.width);
+  const centerX = box.avatar?.centerX ?? sampleCurve(profile.centerXCurve, box.width);
 
-  const scene = ambientScenes[0];
+  const scene = ambientScenes[sceneIndex] ?? ambientScenes[0];
   const composed = composeScene({
     scene,
     theme,
     heroWidth: box.width,
     heroHeight: box.height,
+    avatar: box.avatar,
   });
   const anchor = composed.fellBackToLandscape ? undefined : composed.plate.anchor;
   const anchorLanded = anchor ? renderedRow(composed.fit, anchor.plateY) : null;
-  const anchorWanted = anchor ? resolveHeroRow(anchor.heroY, profile, box.width) : null;
+  const anchorWanted = anchor
+    ? anchor.heroY === 'feet' ? feet : anchor.heroY === 'eyeline' ? eye : resolveHeroRow(anchor.heroY, profile, box.width)
+    : null;
 
   const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 

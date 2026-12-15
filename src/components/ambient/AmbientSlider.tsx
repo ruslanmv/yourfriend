@@ -44,9 +44,10 @@ export function AmbientSlider({
           theme,
           heroWidth: heroBox.width,
           heroHeight: heroBox.height,
+          avatar: heroBox.avatar,
         }),
       ),
-    [theme, heroBox.width, heroBox.height],
+    [theme, heroBox],
   );
 
   // Only the plate that is actually on screen at first paint is worth a preload hint; hinting the
