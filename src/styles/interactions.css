@@ -182,3 +182,7 @@
 .avatar-loop[data-ready='true'] { opacity: 1; }
 .hero-avatar[data-live-state='loop'] .avatar-poster { opacity: 0; transition: none; }
 @media (prefers-reduced-motion: reduce) { .avatar-loop { display: none; } }
+
+/* Switching to a fully rendered live canvas is atomic. Fading from an already
+   removed animated image would otherwise produce a transparent flash. */
+.hero-avatar.is-live .avatar-canvas { transition: none; }

@@ -120,11 +120,25 @@ def browser_smoke(browser):
             model_requests = []
             page.on("request", lambda request: model_requests.append(request.url) if request.url.endswith(".vrm") else None)
             page.goto(url, wait_until="domcontentloaded")
+            page.locator(".immersion-gateway__begin").click()
             page.locator(".hero-avatar").scroll_into_view_if_needed()
             page.wait_for_selector(".hero-avatar[data-live-state='loop']", timeout=30000)
-            assert page.locator(".avatar-loop").evaluate("img => img.complete && img.naturalWidth === 420")
-            assert not model_requests, f"{label} fetched the heavy model: {model_requests}"
+            image = page.locator(".avatar-loop")
+            assert image.evaluate("img => img.complete && img.naturalWidth === 420")
             page.screenshot(path=f"dist/idle-smoke-{label}.png")
+            # An opaque test backdrop isolates the avatar from moving scene
+            # layers. This verifies pixels shown by the browser, not just
+            # an onLoad event or an advancing animation timer.
+            image.evaluate("img => img.style.backgroundColor = '#101e38'")
+            first = Image.open(io.BytesIO(image.screenshot())).convert("RGB")
+            differences = []
+            for _ in range(3):
+                page.wait_for_timeout(900)
+                current = Image.open(io.BytesIO(image.screenshot())).convert("RGB")
+                diff = ImageChops.difference(first, current)
+                differences.append(sum(ImageStat.Stat(diff).mean) / 3)
+            assert max(differences) > 0.10, f"{label}: avatar pixels are frozen"
+            assert not model_requests, f"{label} fetched the heavy model: {model_requests}"
             context.close()
             print("Browser smoke passed:", label)
 

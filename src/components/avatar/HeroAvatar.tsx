@@ -60,6 +60,8 @@ export function HeroAvatar({ theme }: { theme: Theme }) {
   // Removing the image offscreen stops image animation and saves decode work.
   const showLive = liveReady && liveActive;
   const loadLoop = allowMotion && visible && !loopFailed && !showLive;
+  // A remounted image must decode before hiding the poster again.
+  useEffect(() => { if (!loadLoop) setLoopReady(false); }, [loadLoop]);
   const showLoop = loadLoop && loopReady;
   const mode = showLive ? 'live' : showLoop ? 'loop' : 'poster';
   const style = {

@@ -72,7 +72,7 @@ async function prepare() {
     }
   }
 
-  function frame(index: number) {
+  function frame(index: number, encode = true) {
     const t = index / fps;
     if (mixer) mixer.setTime((t / duration) * clipDuration);
     else idle(1.5 * (1 - Math.cos(2 * Math.PI * t / duration)));
@@ -81,10 +81,10 @@ async function prepare() {
     vrm.update(1 / fps);
     if (!hasRelaxedArms(vrm.humanoid)) throw new Error('Unrelaxed arms in frame ' + index);
     renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
+    return encode ? renderer.domElement.toDataURL('image/png') : '';
   }
   // Warm up hair/secondary motion before capturing a cycle.
-  for (let i = 0; i < fps * duration; i++) frame(i);
+  for (let i = 0; i < fps * duration; i++) frame(i, false);
   return { frame, fps, duration, motion };
 }
 const capture = prepare();
