@@ -9,6 +9,7 @@ import { ContactShadow } from '../ambient/ContactShadow';
 import { HeroCalibrationOverlay } from '../ambient/HeroCalibrationOverlay';
 import { NightSkyEffect } from '../ambient/NightSkyEffect';
 import { HeroAvatar } from '../avatar/HeroAvatar';
+import { Icon } from '../ui/Icon';
 
 /**
  * The hero owns the scene selection, not the slider.
@@ -41,6 +42,12 @@ export function Hero({ theme }: { theme: Theme }) {
             <a className="button button--secondary" href={site.liveDemoUrl} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> Live demo</a>
           </div>
           <p className="hero__trust">◌&nbsp; Clone it, run it locally, or deploy your own companion. No sales gate.</p>
+          <ul className="hero__features" aria-label="Platform capabilities">
+            <li><Icon name="person"/>3D Avatar</li>
+            <li><Icon name="sound"/>Voice Conversation</li>
+            <li><Icon name="camera"/>Face Tracking</li>
+            <li><Icon name="game"/>VR / AR Ready</li>
+          </ul>
         </div>
         <HeroAvatar theme={theme}/>
       </div>

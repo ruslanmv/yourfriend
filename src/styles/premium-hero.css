@@ -1,0 +1,101 @@
+/* Final, narrowly scoped hero polish. Keep the measured avatar stage and
+   scene-selector row geometry from interactions.css intact. */
+@media (min-width: 1041px) {
+  .site-header { width: min(1512px, calc(100% - 10vw)); border-radius: 22px; }
+  .hero__copy { padding-inline-start: clamp(20px, 3.2vw, 64px); }
+  .hero h1 { font-size: clamp(3rem, 4.35vw, 4.85rem); line-height: 1.01; }
+}
+.hero__copy { max-width: 100%; }
+.hero h1 { line-height: 1.01; text-wrap: balance; }
+.hero__lead { line-height: 1.65; }
+.hero__actions .button { min-height: 56px; padding-inline: clamp(19px, 2.6vw, 36px); border-radius: 18px; font-weight: 550; }
+.hero__trust { line-height: 1.5; }
+.hero__features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 620px;
+  list-style: none;
+  padding: 20px 0 0;
+  margin: 22px 0 0;
+  border-top: 1px solid var(--surface-border);
+}
+.hero__features li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: clamp(.67rem, .85vw, .84rem);
+  line-height: 1.3;
+  color: var(--text-soft);
+}
+.hero__features li + li { border-inline-start: 1px solid var(--surface-border); }
+.hero__features svg { width: 23px; height: 23px; color: var(--accent); }
+
+:root[data-theme='dark'] .site-header {
+  background: linear-gradient(110deg, rgba(10,27,56,.84), rgba(11,30,62,.64));
+  border-color: rgba(149,174,255,.30);
+  box-shadow: inset 0 1px 14px rgba(149,174,255,.13), 0 10px 38px rgba(0,8,28,.32);
+}
+:root[data-theme='dark'] .hero__wash {
+  background: linear-gradient(90deg, rgba(2,12,32,.78), rgba(3,16,38,.44) 36%, rgba(3,16,38,.06) 68%), linear-gradient(180deg, rgba(3,16,38,.15), transparent 60%, rgba(3,16,38,.52));
+}
+:root[data-theme='dark'] .hero h1 em {
+  color: #a6a8ff;
+  background: linear-gradient(115deg, #a5b6ff, #9284f4);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:root[data-theme='dark'] .hero .eyebrow {
+  border-color: rgba(149,174,255,.24);
+  box-shadow: inset 0 1px 10px rgba(149,174,255,.10);
+}
+:root[data-theme='dark'] .hero .button--primary {
+  background: linear-gradient(155deg, #a5b0ff, #6679ee 75%);
+  border-color: rgba(190,202,255,.45);
+  box-shadow: 0 8px 30px rgba(106,126,255,.34), inset 0 1px 1px rgba(255,255,255,.3);
+}
+:root[data-theme='dark'] .hero .button--secondary {
+  background: linear-gradient(155deg, rgba(32,54,94,.72), rgba(8,24,52,.65));
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.08);
+}
+/* Grounding ring uses the existing calibrated contact-shadow location. */
+:root[data-theme='dark'] .hero__contact-shadow {
+  filter: none;
+  isolation: isolate;
+}
+:root[data-theme='dark'] .hero__contact-shadow::before,
+:root[data-theme='dark'] .hero__contact-shadow::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .hero__contact-shadow::before {
+  inset: 5% 0;
+  border: 1px solid rgba(148,179,255,.43);
+  background: radial-gradient(ellipse, rgba(93,126,241,.19), transparent 72%);
+  box-shadow: 0 0 26px rgba(91,129,255,.24), inset 0 0 18px rgba(91,129,255,.17);
+}
+:root[data-theme='dark'] .hero__contact-shadow::after {
+  inset: 25% 19%;
+  border: 1px solid rgba(148,179,255,.28);
+}
+:root[data-theme='dark'] .audio-dock {
+  background: linear-gradient(145deg, rgba(24,46,87,.84), rgba(7,24,52,.88));
+  border-color: rgba(149,174,255,.32);
+}
+@media (max-width: 760px) {
+  .hero h1 { text-wrap: initial; }
+  .hero__features { padding-top: 16px; margin-top: 19px; }
+  .hero__features li { font-size: .69rem; }
+}
+@media (max-width: 360px) {
+  .hero__features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
+  .hero__features li:nth-child(3) { border-inline-start: 0; }
+}
+@media (forced-colors: active) {
+  :root[data-theme='dark'] .hero h1 em { background: none; -webkit-text-fill-color: currentColor; }
+}
