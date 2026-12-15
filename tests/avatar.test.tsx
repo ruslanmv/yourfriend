@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { avatarConfig } from '../src/config/avatar';
 import { AvatarPoster } from '../src/components/avatar/AvatarPoster';
@@ -12,6 +12,18 @@ describe('single Waiting-standard marketing avatar', () => {
     expect(poster).toHaveAttribute('src', expect.stringContaining('avatar/posters/companion-waiting-standard.png'));
     expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
     expect(container.querySelector('.avatar-canvas')).not.toBeInTheDocument();
+  });
+
+  it('reveals the real animated loop after it loads without mounting WebGL', () => {
+    const { container } = render(<HeroAvatar theme="dark"/>);
+    const loop = container.querySelector('.avatar-loop')!;
+    expect(loop).toHaveAttribute('src', expect.stringContaining('companion-idle.webp'));
+    fireEvent.load(loop);
+    expect(container.querySelector('.hero-avatar')).toHaveAttribute('data-live-state', 'loop');
+    expect(container.querySelector('.avatar-poster')).toHaveClass('is-hidden');
+    expect(container.querySelector('.avatar-canvas')).not.toBeInTheDocument();
+    fireEvent.error(loop);
+    expect(container.querySelector('.hero-avatar')).toHaveAttribute('data-live-state', 'poster');
   });
 
   it('uses the same canonical Waiting-standard render in dark mode', () => {

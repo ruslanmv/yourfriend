@@ -38,6 +38,33 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Set up idle capture tooling
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install browser and image encoder
+        run: |
+          pip install playwright pillow
+          python -m playwright install --with-deps chromium
+
+      - name: Render and verify transparent idle loop
+        run: python scripts/render_companion_idle.py
+
+      - name: Upload verified idle loop
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-idle
+          path: dist/avatar/animations/companion-idle.webp
+          if-no-files-found: error
+
+      - name: Upload visual smoke captures
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-idle-smoke
+          path: dist/idle-smoke-*.png
+          if-no-files-found: error
+
   publish:
     if: github.event_name != 'pull_request'
     needs: validate
@@ -59,6 +86,12 @@ jobs:
 
       - name: Build production site
         run: npm run build
+
+      - name: Install verified idle loop into production build
+        uses: actions/download-artifact@v4
+        with:
+          name: companion-idle
+          path: dist/avatar/animations
 
       - name: Configure authenticated GitHub push
         run: git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
